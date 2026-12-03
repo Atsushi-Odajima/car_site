@@ -32,17 +32,37 @@
   sync();
   window.addEventListener("hashchange", sync);
 
-  /* Follow the reader's position so the anchor matches the section in view. */
-  var secs = document.querySelectorAll("main section[id]");
-  if ("IntersectionObserver" in window && secs.length && history.replaceState) {
-    var io = new IntersectionObserver(function (entries) {
-      for (var i = 0; i < entries.length; i++) {
-        if (!entries[i].isIntersecting) continue;
-        var id = entries[i].target.id;
-        history.replaceState(null, "", id === "top" ? location.pathname + location.search : "#" + id);
+  /* Follow the reader's position so the anchor matches the section they are
+     reading. A jump to an anchor (a link, or arriving with #faq-fees) is left
+     alone until that scroll has come to rest, so the address that was asked
+     for is never overwritten by the sections passed on the way. */
+  var marks = document.querySelectorAll("main section[id], main [id^='faq-']");
+  if (marks.length && history.replaceState) {
+    var head = document.querySelector("header");
+    var jumping = false, restY = window.pageYOffset, timer = 0, queued = false;
+    var rest = function () { jumping = false; restY = window.pageYOffset; };
+    var jump = function () { jumping = true; clearTimeout(timer); timer = setTimeout(rest, 400); };
+    var place = function () {
+      queued = false;
+      if (jumping || Math.abs(window.pageYOffset - restY) < 8) return;
+      restY = -1e9;
+      var line = (head ? head.getBoundingClientRect().bottom : 0) + 16, id = "top";
+      for (var k = 0; k < marks.length; k++) if (marks[k].getBoundingClientRect().top <= line) id = marks[k].id;
+      var hash = id === "top" ? "" : "#" + id;
+      if (location.hash !== hash) {
+        history.replaceState(null, "", location.pathname + location.search + hash);
         sync();
       }
-    }, { rootMargin: "-45% 0px -50% 0px" });
-    for (var j = 0; j < secs.length; j++) io.observe(secs[j]);
+    };
+    if (location.hash) jump();
+    window.addEventListener("hashchange", jump);
+    document.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest('a[href^="#"]');
+      if (a) jump();
+    });
+    window.addEventListener("scroll", function () {
+      if (jumping) { clearTimeout(timer); timer = setTimeout(rest, 200); return; }
+      if (!queued) { queued = true; window.requestAnimationFrame(place); }
+    }, { passive: true });
   }
 })();
