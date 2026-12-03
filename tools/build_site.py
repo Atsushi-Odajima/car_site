@@ -5,17 +5,229 @@
     python3 tools/build_site.py
 
   dealer-guide/index.html, ja/dealer-guide/index.html   from tools/guide_content.py
+  ja/index.html, js/i18n-ja.js                          from index.html + tools/i18n_ja.py
+  sitemap.xml, robots.txt, 404.html
+
+index.html (English) is the source of the main site: edit it, add the Japanese
+for any new sentence to tools/i18n_ja.py, and run this script. The build stops
+if a visible string has no translation, so the two languages cannot drift apart.
 
 The output is committed: the site is served as plain files (no build on the host).
 Standard library only.
 """
+import glob
+import json
 import os
+import re
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
 import guide_render  # noqa: E402
+import i18n_html     # noqa: E402
+import i18n_ja       # noqa: E402
 
 SITE_ORIGIN = "https://samuraiautoexport.net"   # canonical host, no trailing slash
+
+LANG_SWITCH_JA = (
+    '<nav class="lang-switch" aria-label="Language / 言語">'
+    '<a href="../" lang="en-GB" hreflang="en-GB" data-lang-link>English</a>'
+    '<span aria-hidden="true">|</span>'
+    '<a href="./" lang="ja" hreflang="ja" aria-current="true">日本語</a></nav>'
+)
+
+
+def read(path):
+    with open(os.path.join(ROOT, path), encoding="utf-8") as f:
+        return f.read()
+
+
+def write(path, text):
+    full = os.path.join(ROOT, path)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(full, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    return len(text.encode("utf-8"))
+
+
+def swap(text, old, new, count=1):
+    """Replace exactly `count` occurrences or stop: a silent no-op would ship English."""
+    found = text.count(old)
+    if found != count:
+        sys.exit("build_site: expected %d × %r in index.html, found %d" % (count, old, found))
+    return text.replace(old, new)
+
+
+# ---- main site, Japanese ----------------------------------------------------
+def build_ja_home():
+    source = read("index.html")
+    root = i18n_html.parse(source)
+    if root.html() != source:
+        sys.exit("build_site: index.html does not round-trip through the parser")
+
+    tr = i18n_html.Translator(i18n_ja.HTML, i18n_ja.KEEP)
+    tr.walk(root)
+    if tr.missing:
+        for kind, s in tr.missing:
+            print("  untranslated %-14s %s" % (kind, s))
+        sys.exit("build_site: %d string(s) in index.html have no Japanese in tools/i18n_ja.py" % len(tr.missing))
+    unused = [k for k in list(i18n_ja.HTML) + sorted(i18n_ja.KEEP) if k not in tr.used]
+    for k in unused:
+        print("  note: unused entry in tools/i18n_ja.py: %s" % k[:90])
+
+    out = root.html()
+    out = swap(out, '<html lang="en-GB">', '<html lang="ja">')
+    out = re.sub(r"<!--lang-switch-->.*?<!--/lang-switch-->",
+                 lambda m: "<!--lang-switch-->" + LANG_SWITCH_JA + "<!--/lang-switch-->", out, count=1, flags=re.S)
+    if LANG_SWITCH_JA not in out:
+        sys.exit("build_site: language switch markers not found in index.html")
+    out = swap(out, '<link rel="canonical" href="%s/">' % SITE_ORIGIN, '<link rel="canonical" href="%s/ja/">' % SITE_ORIGIN)
+    out = swap(out, '<meta property="og:url" content="%s/">' % SITE_ORIGIN, '<meta property="og:url" content="%s/ja/">' % SITE_ORIGIN)
+    out = swap(out, '<meta property="og:locale" content="en_GB">', '<meta property="og:locale" content="ja_JP">')
+
+    # The page sits one level down: point every local asset back at the root.
+    out = re.sub(r'\b(href|src)="(css|js|assets)/', r'\1="../\2/', out)
+    out = out.replace('"assets/img/bg/', '"../assets/img/bg/')
+    out = swap(out, '<script src="../js/i18n.js"></script>',
+               '<script src="../js/i18n-ja.js"></script>\n<script src="../js/i18n.js"></script>')
+    left = re.findall(r'(?:href|src)="(?!\.\./|\./|#|https?:|mailto:|tel:|data:|dealer-guide/)[^"]*"', out)
+    if left:
+        sys.exit("build_site: unexpected relative URL(s) on the Japanese page: %s" % sorted(set(left)))
+    return write("ja/index.html", out)
+
+
+# ---- strings used from JavaScript -------------------------------------------
+T_CALL = re.compile(r'\bT\(\s*"((?:[^"\\]|\\.)*)"')
+
+
+def build_js_dict():
+    missing = []
+    for path in sorted(glob.glob(os.path.join(ROOT, "js", "*.js"))):
+        name = os.path.basename(path)
+        if name.startswith("i18n") or name == "catalog-data.js":
+            continue
+        with open(path, encoding="utf-8") as f:
+            src = f.read()
+        for m in T_CALL.finditer(src):
+            key = json.loads('"%s"' % m.group(1))
+            if key not in i18n_ja.JS:
+                missing.append((name, key))
+    if missing:
+        for name, key in missing:
+            print("  untranslated %-12s %s" % (name, key))
+        sys.exit("build_site: %d T() string(s) have no Japanese in tools/i18n_ja.py" % len(missing))
+
+    body = (
+        "/* Generated by tools/build_site.py from tools/i18n_ja.py — do not edit. */\n"
+        "window.SAE_I18N = %s;\n"
+        "window.SAE_VOCAB = %s;\n"
+    ) % (json.dumps(i18n_ja.JS, ensure_ascii=False, indent=0, sort_keys=True),
+         json.dumps(i18n_ja.VOCAB, ensure_ascii=False, indent=0, sort_keys=True))
+    return write("js/i18n-ja.js", body)
+
+
+# ---- sitemap, robots, 404 ---------------------------------------------------
+PAGES = [("/", "/ja/"), ("/dealer-guide/", "/ja/dealer-guide/")]   # (en-GB, ja)
+
+
+def build_sitemap():
+    rows = []
+    for en, ja in PAGES:
+        alts = "".join(
+            '    <xhtml:link rel="alternate" hreflang="%s" href="%s%s"/>\n' % (code, SITE_ORIGIN, path)
+            for code, path in (("en-GB", en), ("ja", ja), ("x-default", en)))
+        for path in (en, ja):
+            rows.append("  <url>\n    <loc>%s%s</loc>\n%s  </url>\n" % (SITE_ORIGIN, path, alts))
+    xml = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
+           + "".join(rows) + "</urlset>\n")
+    write("sitemap.xml", xml)
+    write("robots.txt", "User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n" % SITE_ORIGIN)
+
+
+NOT_FOUND = """<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Page not found — Samurai Auto Export</title>
+  <style>
+    :root { --ink: #16181d; --soft: #5d636e; --line: #e3e5e8; --orange: #f07832; --green: #006e54; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body { min-height: 100vh; display: flex; flex-direction: column; background: #fff; color: var(--ink);
+           font: 16px/1.6 "Helvetica Neue", Helvetica, Arial, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; }
+    header, main { width: 100%; max-width: 720px; margin: 0 auto; padding: 0 24px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-top: 22px; padding-bottom: 22px;
+             border-bottom: 1px solid var(--line); }
+    .brand { font-weight: 800; letter-spacing: .04em; text-decoration: none; color: var(--ink); }
+    .brand b { color: var(--orange); } .brand i { color: var(--green); font-style: normal; }
+    .lang { display: flex; gap: 10px; font-size: 14px; }
+    .lang a { color: var(--soft); text-decoration: none; padding: 6px 2px; }
+    .lang a[aria-current] { color: var(--ink); font-weight: 700; border-bottom: 2px solid var(--orange); }
+    .lang span { color: var(--line); padding: 6px 0; }
+    main { flex: 1; padding-top: 12vh; padding-bottom: 64px; }
+    .code { font-size: 13px; letter-spacing: .14em; color: var(--orange); font-weight: 700; margin: 0 0 14px; }
+    h1 { font-size: clamp(30px, 6vw, 44px); line-height: 1.15; margin: 0 0 16px; }
+    p { margin: 0 0 28px; color: var(--soft); max-width: 34em; }
+    ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; }
+    li a { display: inline-block; padding: 13px 20px; border: 1px solid var(--ink); color: var(--ink); text-decoration: none; font-weight: 600; }
+    li:first-child a { background: var(--ink); color: #fff; }
+    a:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+    section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid var(--line); }
+    .only-en section[lang="ja"], .only-ja section[lang="en-GB"] { display: none; }
+    .only-ja section + section, .only-en section + section { margin-top: 0; padding-top: 0; border-top: 0; }
+  </style>
+</head>
+<body>
+<header>
+  <a class="brand" href="/" data-root translate="no"><b>S</b>amurai <i>A</i>uto <b>E</b>xport</a>
+  <nav class="lang" aria-label="Language / 言語">
+    <a href="/" data-root lang="en-GB" hreflang="en-GB" id="langEn">English</a><span aria-hidden="true">|</span><a href="/ja/" data-root="ja/" lang="ja" hreflang="ja" id="langJa">日本語</a>
+  </nav>
+</header>
+<main>
+  <section lang="en-GB">
+    <p class="code">404</p>
+    <h1>Page not found</h1>
+    <p>The page you are looking for does not exist or has moved. Please use one of the links below.</p>
+    <ul>
+      <li><a href="/" data-root>Home</a></li>
+      <li><a href="/dealer-guide/" data-root="dealer-guide/">Dealer Guide</a></li>
+      <li><a href="/#/request" data-root="#/request">Request a vehicle</a></li>
+    </ul>
+  </section>
+  <section lang="ja">
+    <p class="code">404</p>
+    <h1>ページが見つかりません</h1>
+    <p>お探しのページは存在しないか、移動した可能性があります。下のリンクからお進みください。</p>
+    <ul>
+      <li><a href="/ja/" data-root="ja/">ホーム</a></li>
+      <li><a href="/ja/dealer-guide/" data-root="ja/dealer-guide/">仕入れガイド</a></li>
+      <li><a href="/ja/#/request" data-root="ja/#/request">車両をリクエストする</a></li>
+    </ul>
+  </section>
+</main>
+<script>
+  /* Show the language of the address that was asked for; both stay visible without JavaScript.
+     The links are written from the site root, which is /car_site/ on the GitHub Pages mirror. */
+  (function () {
+    var path = window.location.pathname;
+    var root = path.indexOf("/car_site/") === 0 ? "/car_site/" : "/";
+    var ja = path.indexOf(root + "ja/") === 0 || path === root + "ja";
+    var links = document.querySelectorAll("[data-root]");
+    for (var i = 0; i < links.length; i++) links[i].setAttribute("href", root + links[i].getAttribute("data-root"));
+    document.documentElement.lang = ja ? "ja" : "en-GB";
+    document.body.className = ja ? "only-ja" : "only-en";
+    document.title = ja ? "ページが見つかりません｜Samurai Auto Export" : "Page not found — Samurai Auto Export";
+    document.getElementById(ja ? "langJa" : "langEn").setAttribute("aria-current", "true");
+  })();
+</script>
+</body>
+</html>
+"""
 
 
 def main():
@@ -24,6 +236,12 @@ def main():
         print("guide %s: %s  (%d FAQ, %d CTA, %d bytes)" % (lang, r["file"], r["faq"], r["cta"], r["bytes"]))
         if r["faq"] != 38:
             sys.exit("FAQ count is %d, expected 38" % r["faq"])
+    print("site ja: ja/index.html  (%d bytes)" % build_ja_home())
+    print("site ja: js/i18n-ja.js  (%d bytes, %d UI strings, %d data values)" % (
+        build_js_dict(), len(i18n_ja.JS), len(i18n_ja.VOCAB)))
+    build_sitemap()
+    write("404.html", NOT_FOUND)
+    print("sitemap.xml, robots.txt, 404.html written")
 
 
 if __name__ == "__main__":

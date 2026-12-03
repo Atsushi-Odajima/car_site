@@ -14,6 +14,9 @@
 
   var D = window.JCC;
   var FX = window.JccFX || {};
+  var T = window.SAE_T;          /* UI strings (js/i18n.js) */
+  var TD = window.SAE_TD;        /* data values such as "Petrol" */
+  var BASE = window.SAE_BASE || "";
   var ccy = readStore(STORE_CCY) === "JPY" ? "JPY" : "GBP";
 
   /* ---------- storage (guarded: private mode / blocked storage) ---------- */
@@ -106,13 +109,13 @@
       el.textContent = txt;
       if (FX.odometer) FX.odometer(el);
     });
-    toast(ccy === "GBP" ? "PRICES IN GBP £" : "PRICES IN JPY ¥ — INDICATIVE RATE £1 = ¥" + D.GBP_TO_JPY);
+    toast(ccy === "GBP" ? T("PRICES IN GBP £") : T("PRICES IN JPY ¥ — INDICATIVE RATE £1 = ¥{rate}", { rate: D.GBP_TO_JPY }));
   }
 
   /* ---------- vehicle card ---------- */
 
   function bodyLabel(key) {
-    for (var i = 0; i < D.bodies.length; i++) if (D.bodies[i].key === key) return D.bodies[i].label;
+    for (var i = 0; i < D.bodies.length; i++) if (D.bodies[i].key === key) return T(D.bodies[i].label);
     return key.toUpperCase();
   }
 
@@ -123,34 +126,34 @@
     var name = v.make + " " + v.model;
     var price = D.money(v.gbp, ccy);
     art.innerHTML =
-      '<p class="card__no"><span>NO.' + String(index + 1).padStart(2, "0") + '</span>' +
+      '<p class="card__no"><span>' + T("NO.") + String(index + 1).padStart(2, "0") + '</span>' +
         '<span class="card__tag">' + esc(bodyLabel(v.body)) + '</span></p>' +
       '<div class="card__inner">' +
         (v.img
-          ? '<div class="card__face card__front card__front--photo' + (v.fit === "cover" ? " card__front--cover" : "") + '"><img src="' + v.img + '" alt="' + esc(name + " " + v.grade) + '" loading="lazy">'
+          ? '<div class="card__face card__front card__front--photo' + (v.fit === "cover" ? " card__front--cover" : "") + '"><img src="' + BASE + v.img + '" alt="' + esc(name + " " + v.grade) + '" loading="lazy">'
           : '<div class="card__face card__front">' + D.carSVG(v.body)) +
           '<span class="card__plate">' + esc(v.id) + ' / ' + v.year + '</span>' +
-          '<button type="button" class="card__flipbtn" aria-label="Show specification">↻</button>' +
+          '<button type="button" class="card__flipbtn" aria-label="' + esc(T("Show specification")) + '">↻</button>' +
         '</div>' +
         '<div class="card__face card__back">' +
           '<dl>' +
-            '<dt>EXAMPLE</dt><dd>' + esc(v.id) + '</dd>' +
-            '<dt>GRADE</dt><dd>' + esc(v.grade) + '</dd>' +
-            '<dt>YEAR</dt><dd>' + v.year + '</dd>' +
-            '<dt>MILEAGE</dt><dd>' + km(v.km) + '</dd>' +
-            '<dt>ENGINE</dt><dd>' + esc(v.engine) + '</dd>' +
-            '<dt>SEATS</dt><dd>' + v.seats + '</dd>' +
-            '<dt>AUCTION</dt><dd>GRADE ' + esc(v.score) + '</dd>' +
+            '<dt>' + T("EXAMPLE") + '</dt><dd>' + esc(v.id) + '</dd>' +
+            '<dt>' + T("GRADE") + '</dt><dd>' + esc(v.grade) + '</dd>' +
+            '<dt>' + T("YEAR") + '</dt><dd>' + v.year + '</dd>' +
+            '<dt>' + T("MILEAGE") + '</dt><dd>' + km(v.km) + '</dd>' +
+            '<dt>' + T("ENGINE") + '</dt><dd>' + esc(TD(v.engine)) + '</dd>' +
+            '<dt>' + T("SEATS") + '</dt><dd>' + v.seats + '</dd>' +
+            '<dt>' + T("AUCTION") + '</dt><dd>' + esc(T("GRADE {score}", { score: v.score })) + '</dd>' +
           '</dl>' +
           '<div class="card__backfoot">' +
             '<span class="card__bcode" aria-hidden="true"></span>' +
-            '<a class="card__enquire" href="#/request?v=' + encodeURIComponent(v.id) + '">ENQUIRE →</a>' +
+            '<a class="card__enquire" href="#/request?v=' + encodeURIComponent(v.id) + '">' + T("ENQUIRE →") + '</a>' +
           '</div>' +
         '</div>' +
       '</div>' +
       '<div class="card__cap">' +
         '<h3 class="card__name">' + esc(name) + '<span class="card__sub">' + esc(v.grade) + ' · ' + v.year + ' · ' + km(v.km) + '</span></h3>' +
-        '<p class="card__price"><span data-odo data-price-gbp="' + v.gbp + '">' + price + '</span><small>GUIDE PRICE</small></p>' +
+        '<p class="card__price"><span data-odo data-price-gbp="' + v.gbp + '">' + price + '</span><small>' + T("GUIDE PRICE") + '</small></p>' +
       '</div>';
     var flip = art.querySelector(".card__flipbtn");
     flip.addEventListener("click", function () { art.classList.add("is-flipped"); });
@@ -184,13 +187,13 @@
   function renderChips() {
     var wrap = $("#bodyChips");
     if (!wrap) return;
-    var all = [{ key: "all", label: "ALL" }].concat(D.bodies);
+    var all = [{ key: "all", label: "ALL" }].concat(D.bodies);   /* labels go through T() below */
     wrap.innerHTML = all.map(function (b) {
       var count = b.key === "all" ? D.vehicles.length
         : D.vehicles.filter(function (v) { return v.body === b.key; }).length;
       if (!count) return "";
       return '<button type="button" class="chip" data-body="' + b.key + '" aria-pressed="' +
-        (stockState.body === b.key) + '">' + esc(b.label) + ' (' + count + ')</button>';
+        (stockState.body === b.key) + '">' + esc(T(b.label)) + ' (' + count + ')</button>';
     }).join("");
     $all(".chip", wrap).forEach(function (chip) {
       chip.addEventListener("click", function () {
@@ -229,8 +232,8 @@
     grid.innerHTML = "";
     list.forEach(function (v, i) { grid.appendChild(buildCard(v, i)); });
     $("#stockEmpty").hidden = list.length > 0;
-    $("#stockCount").textContent = String(list.length).padStart(2, "0") + " / " +
-      String(D.vehicles.length).padStart(2, "0") + " EXAMPLES";
+    $("#stockCount").textContent = T("{n} / {total} EXAMPLES", {
+      n: String(list.length).padStart(2, "0"), total: String(D.vehicles.length).padStart(2, "0") });
     afterRender(grid);
     if (FX.refreshRail) FX.refreshRail();
   }
@@ -277,34 +280,34 @@
   }
 
   function summary(d) {
-    var colour = d.colour === "other" ? "Other: " + (d.colour_other || "—") : label("colour", d.colour);
+    var colour = d.colour === "other" ? T("Other: ") + (d.colour_other || "—") : label("colour", d.colour);
     var amount = Number(d.budget_amount);
     var budget = d.budget_amount
       ? (d.budget_ccy === "JPY" ? "¥" : "£") + (isNaN(amount) ? d.budget_amount : amount.toLocaleString("en-GB"))
       : "—";
     var rows = [
-      ["VEHICLE PREFERENCES", null],
-      ["01 Make and model", d.make_model || "—"],
-      ["02 Model year", (d.year_from || "—") + " to " + (d.year_to || "—")],
-      ["03 Budget", budget + " (" + (d.budget_ccy || "GBP") + ")"],
-      ["04 Maximum mileage", d.max_km ? Number(d.max_km).toLocaleString("en-GB") + " km" : "—"],
-      ["HISTORY AND EQUIPMENT", null],
-      ["05 Exterior colour", colour],
-      ["06 Accident / repair history", label("repair", d.repair)],
-      ["07 Smoking history", label("smoking", d.smoking)],
-      ["08 Sunroof", label("sunroof", d.sunroof)],
-      ["09 Leather seats", label("leather", d.leather)],
-      ["10 Number of seats", label("seats", d.seats)],
-      ["ESSENTIAL CONDITIONS", null],
-      ["11 Other must-have features", d.must_have || "—"],
-      ["12 Unacceptable conditions", d.unacceptable || "—"],
-      ["13 Top priority", label("priority", d.priority)],
-      ["CONTACT", null],
-      ["Name", d.name || "—"],
-      ["Email", d.email || "—"],
-      ["Phone", d.phone || "—"],
-      ["Town / postcode", d.location || "—"],
-      ["Preferred contact", label("contact_pref", d.contact_pref)]
+      [T("VEHICLE PREFERENCES"), null],
+      [T("01 Make and model"), d.make_model || "—"],
+      [T("02 Model year"), T("{from} to {to}", { from: d.year_from || "—", to: d.year_to || "—" })],
+      [T("03 Budget"), budget + " (" + (d.budget_ccy || "GBP") + ")"],
+      [T("04 Maximum mileage"), d.max_km ? Number(d.max_km).toLocaleString("en-GB") + " km" : "—"],
+      [T("HISTORY AND EQUIPMENT"), null],
+      [T("05 Exterior colour"), colour],
+      [T("06 Accident / repair history"), label("repair", d.repair)],
+      [T("07 Smoking history"), label("smoking", d.smoking)],
+      [T("08 Sunroof"), label("sunroof", d.sunroof)],
+      [T("09 Leather seats"), label("leather", d.leather)],
+      [T("10 Number of seats"), label("seats", d.seats)],
+      [T("ESSENTIAL CONDITIONS"), null],
+      [T("11 Other must-have features"), d.must_have || "—"],
+      [T("12 Unacceptable conditions"), d.unacceptable || "—"],
+      [T("13 Top priority"), label("priority", d.priority)],
+      [T("CONTACT"), null],
+      [T("Name"), d.name || "—"],
+      [T("Email"), d.email || "—"],
+      [T("Phone"), d.phone || "—"],
+      [T("Town / postcode"), d.location || "—"],
+      [T("Preferred contact"), label("contact_pref", d.contact_pref)]
     ];
     return rows.map(function (r) {
       return r[1] === null ? "\n— " + r[0] + " —" : r[0] + ": " + r[1];
@@ -341,19 +344,19 @@
       var c = window.SaeCatalog.find(id);
       if (c) {
         fillForm(form, {
-          make_model: c.make + " " + c.model + " " + c.grade + " (catalogue ID " + c.id + ")",
+          make_model: c.make + " " + c.model + " " + c.grade + " " + T("(catalogue ID {id})", { id: c.id }),
           year_from: String(c.year), year_to: String(c.year),
           budget_ccy: "JPY", budget_amount: String(c.priceVehicle),
           max_km: String(Math.ceil((c.km || 0) / 10000) * 10000)
         });
         saveDraft();
-        toast("FORM PRE-FILLED FROM CATALOGUE " + c.id);
+        toast(T("FORM PRE-FILLED FROM CATALOGUE {id}", { id: c.id }));
       }
       return;
     }
     if (!v) return;
     fillForm(form, {
-      make_model: v.make + " " + v.model + " " + v.grade + " (example " + v.id + ")",
+      make_model: v.make + " " + v.model + " " + v.grade + " " + T("(example {id})", { id: v.id }),
       year_from: String(v.year),
       year_to: String(v.year),
       budget_ccy: "GBP",
@@ -361,7 +364,7 @@
       max_km: String(Math.ceil(v.km / 10000) * 10000)
     });
     saveDraft();
-    toast("FORM PRE-FILLED WITH " + v.id);
+    toast(T("FORM PRE-FILLED WITH {id}", { id: v.id }));
   }
 
   function saveDraft() {
@@ -403,9 +406,9 @@
 
     form.addEventListener("submit", function (e) {
       e.preventDefault();
-      if (!validate(form)) { toast("PLEASE COMPLETE THE REQUIRED FIELDS"); return; }
+      if (!validate(form)) { toast(T("PLEASE COMPLETE THE REQUIRED FIELDS")); return; }
       lastRef = makeRef();
-      lastText = "Vehicle Request — " + lastRef + "\n\n" + summary(formData(form));
+      lastText = T("Vehicle Request — {ref}", { ref: lastRef }) + "\n\n" + summary(formData(form));
       $("#requestRef").textContent = lastRef;
       $("#requestAddr").textContent = CONTACT_EMAIL;
       $("#requestSummary").textContent = lastText;
@@ -416,17 +419,17 @@
 
     $("#reqMail").addEventListener("click", function () {
       var href = "mailto:" + CONTACT_EMAIL +
-        "?subject=" + encodeURIComponent("Vehicle Request " + lastRef) +
+        "?subject=" + encodeURIComponent(T("Vehicle Request {ref}", { ref: lastRef })) +
         "&body=" + encodeURIComponent(lastText);
       window.location.href = href;
     });
 
     $("#reqCopy").addEventListener("click", function () {
-      var ok = function () { toast("REQUEST COPIED TO CLIPBOARD"); };
+      var ok = function () { toast(T("REQUEST COPIED TO CLIPBOARD")); };
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(lastText).then(ok, function () { toast("COPY FAILED — SELECT THE TEXT ABOVE"); });
+        navigator.clipboard.writeText(lastText).then(ok, function () { toast(T("COPY FAILED — SELECT THE TEXT ABOVE")); });
       } else {
-        toast("COPY NOT AVAILABLE — SELECT THE TEXT ABOVE");
+        toast(T("COPY NOT AVAILABLE — SELECT THE TEXT ABOVE"));
       }
     });
 
@@ -440,7 +443,7 @@
       form.reset();
       writeStore(STORE_DRAFT, null);
       $all(".is-invalid", form).forEach(function (el) { el.classList.remove("is-invalid"); });
-      toast("FORM CLEARED");
+      toast(T("FORM CLEARED"));
     });
   }
 
@@ -494,15 +497,15 @@
     });
     current = r.page;
     var titles = {
-      home: "Samurai Auto Export — Japanese used vehicles for UK dealers",
-      stock: "Example vehicles — Samurai Auto Export",
-      catalog: "Catalogue — Samurai Auto Export",
-      "catalog-detail": "Catalogue — Samurai Auto Export",
-      calculator: "Import cost calculator — Samurai Auto Export",
-      process: "How it works — Samurai Auto Export",
-      company: "About — Samurai Auto Export",
-      privacy: "Privacy Notice — Samurai Auto Export",
-      request: "Vehicle Request — Samurai Auto Export"
+      home: T("Samurai Auto Export — Japanese used vehicles for UK dealers"),
+      stock: T("Example vehicles — Samurai Auto Export"),
+      catalog: T("Catalogue — Samurai Auto Export"),
+      "catalog-detail": T("Catalogue — Samurai Auto Export"),
+      calculator: T("Import cost calculator — Samurai Auto Export"),
+      process: T("How it works — Samurai Auto Export"),
+      company: T("About — Samurai Auto Export"),
+      privacy: T("Privacy Notice — Samurai Auto Export"),
+      request: T("Vehicle Request — Samurai Auto Export")
     };
     document.title = titles[r.page];
     if (r.page === "request" && r.params.v) prefillFromStock(r.params.v);

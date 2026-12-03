@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Page not found — Samurai Auto Export</title>
+  <style>
+    :root { --ink: #16181d; --soft: #5d636e; --line: #e3e5e8; --orange: #f07832; --green: #006e54; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body { min-height: 100vh; display: flex; flex-direction: column; background: #fff; color: var(--ink);
+           font: 16px/1.6 "Helvetica Neue", Helvetica, Arial, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; }
+    header, main { width: 100%; max-width: 720px; margin: 0 auto; padding: 0 24px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-top: 22px; padding-bottom: 22px;
+             border-bottom: 1px solid var(--line); }
+    .brand { font-weight: 800; letter-spacing: .04em; text-decoration: none; color: var(--ink); }
+    .brand b { color: var(--orange); } .brand i { color: var(--green); font-style: normal; }
+    .lang { display: flex; gap: 10px; font-size: 14px; }
+    .lang a { color: var(--soft); text-decoration: none; padding: 6px 2px; }
+    .lang a[aria-current] { color: var(--ink); font-weight: 700; border-bottom: 2px solid var(--orange); }
+    .lang span { color: var(--line); padding: 6px 0; }
+    main { flex: 1; padding-top: 12vh; padding-bottom: 64px; }
+    .code { font-size: 13px; letter-spacing: .14em; color: var(--orange); font-weight: 700; margin: 0 0 14px; }
+    h1 { font-size: clamp(30px, 6vw, 44px); line-height: 1.15; margin: 0 0 16px; }
+    p { margin: 0 0 28px; color: var(--soft); max-width: 34em; }
+    ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 12px; }
+    li a { display: inline-block; padding: 13px 20px; border: 1px solid var(--ink); color: var(--ink); text-decoration: none; font-weight: 600; }
+    li:first-child a { background: var(--ink); color: #fff; }
+    a:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+    section + section { margin-top: 56px; padding-top: 40px; border-top: 1px solid var(--line); }
+    .only-en section[lang="ja"], .only-ja section[lang="en-GB"] { display: none; }
+    .only-ja section + section, .only-en section + section { margin-top: 0; padding-top: 0; border-top: 0; }
+  </style>
+</head>
+<body>
+<header>
+  <a class="brand" href="/" data-root translate="no"><b>S</b>amurai <i>A</i>uto <b>E</b>xport</a>
+  <nav class="lang" aria-label="Language / 言語">
+    <a href="/" data-root lang="en-GB" hreflang="en-GB" id="langEn">English</a><span aria-hidden="true">|</span><a href="/ja/" data-root="ja/" lang="ja" hreflang="ja" id="langJa">日本語</a>
+  </nav>
+</header>
+<main>
+  <section lang="en-GB">
+    <p class="code">404</p>
+    <h1>Page not found</h1>
+    <p>The page you are looking for does not exist or has moved. Please use one of the links below.</p>
+    <ul>
+      <li><a href="/" data-root>Home</a></li>
+      <li><a href="/dealer-guide/" data-root="dealer-guide/">Dealer Guide</a></li>
+      <li><a href="/#/request" data-root="#/request">Request a vehicle</a></li>
+    </ul>
+  </section>
+  <section lang="ja">
+    <p class="code">404</p>
+    <h1>ページが見つかりません</h1>
+    <p>お探しのページは存在しないか、移動した可能性があります。下のリンクからお進みください。</p>
+    <ul>
+      <li><a href="/ja/" data-root="ja/">ホーム</a></li>
+      <li><a href="/ja/dealer-guide/" data-root="ja/dealer-guide/">仕入れガイド</a></li>
+      <li><a href="/ja/#/request" data-root="ja/#/request">車両をリクエストする</a></li>
+    </ul>
+  </section>
+</main>
+<script>
+  /* Show the language of the address that was asked for; both stay visible without JavaScript.
+     The links are written from the site root, which is /car_site/ on the GitHub Pages mirror. */
+  (function () {
+    var path = window.location.pathname;
+    var root = path.indexOf("/car_site/") === 0 ? "/car_site/" : "/";
+    var ja = path.indexOf(root + "ja/") === 0 || path === root + "ja";
+    var links = document.querySelectorAll("[data-root]");
+    for (var i = 0; i < links.length; i++) links[i].setAttribute("href", root + links[i].getAttribute("data-root"));
+    document.documentElement.lang = ja ? "ja" : "en-GB";
+    document.body.className = ja ? "only-ja" : "only-en";
+    document.title = ja ? "ページが見つかりません｜Samurai Auto Export" : "Page not found — Samurai Auto Export";
+    document.getElementById(ja ? "langJa" : "langEn").setAttribute("aria-current", "true");
+  })();
+</script>
+</body>
+</html>

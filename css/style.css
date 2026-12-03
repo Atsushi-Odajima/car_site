@@ -4172,3 +4172,59 @@ body.is-dark .site-footer { margin-top: 0; }
 }
 
 .cdet__nav a:hover { color: var(--orange); }
+
+/* ----------------------------------------------------------------------------
+   Language switch (English | 日本語) — header bar, same place on every width.
+   On phones the currency switch moves into the menu to make room for it.
+   ------------------------------------------------------------------------- */
+
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+.lang-switch a {
+  padding: 6px 1px 5px;
+  color: rgba(255, 255, 255, .62);
+  border-bottom: 1px solid transparent;
+  transition: color .3s var(--ease), border-color .3s var(--ease);
+}
+.lang-switch a:hover,
+.lang-switch a:focus-visible { color: var(--paper); }
+.lang-switch a[aria-current] { color: var(--paper); border-bottom-color: var(--orange); }
+.lang-switch span { color: rgba(255, 255, 255, .35); }
+
+.ccy--menu { display: none; }
+
+@media (min-width: 1280px) and (max-width: 1400px) {
+  .site-nav ul { gap: 26px; }
+  .header-tools { gap: 16px; }
+}
+
+@media (max-width: 1279px) {
+  body.nav-open .site-nav li:nth-child(7) a { transition-delay: .60s; }
+  .site-nav { flex-direction: column; gap: 44px; }
+  .site-nav ul { gap: 32px; }
+}
+
+@media (max-width: 639px) {
+  .ccy--bar { display: none; }
+  .ccy--menu { display: inline-flex; font-size: 12px; }
+  .ccy--menu button { padding: 8px 14px; }
+}
+
+@media (max-width: 400px) {
+  .lang-switch { gap: 6px; font-size: 11.5px; }
+}
+
+/* Japanese page (/ja/): body copy needs more leading; the About table shows
+   the Japanese line only, since the English line would repeat it. */
+html[lang="ja"] body { line-height: 1.85; }
+html[lang="ja"] .cinfo__en { display: none; }
+html[lang="ja"] .cinfo dt [lang="ja"] { font-size: 13px; }
+html[lang="ja"] .cinfo dd .cinfo__ja { font-size: inherit; color: inherit; letter-spacing: .02em; }
+.q__inline > span:empty { display: none; }   /* "From … to …" has no leading word in Japanese */

@@ -17,6 +17,9 @@
   var GENERATED = Array.isArray(DATA) ? null : DATA.generatedAt || null;
   var D = window.JCC;
   var FX = window.JccFX || {};
+  var T = window.SAE_T;      /* UI strings (js/i18n.js) */
+  var TD = window.SAE_TD;    /* data values from the mirror, e.g. "Petrol", "One owner" */
+  var JA = window.SAE_LANG === "ja";
 
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -60,12 +63,27 @@
   function isOneOwner(c) { return c.highlights.indexOf("One owner") !== -1; }
   function isClean(c) { return /^No repair history/i.test(c.repair || ""); }
 
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+  /* "November 2028" from the mirror → "2028年11月" on the Japanese page */
+  function monthYear(s) {
+    var m = JA && /^([A-Z][a-z]+) (\d{4})$/.exec(s || "");
+    var i = m ? MONTHS.indexOf(m[1]) : -1;
+    return i === -1 ? TD(s) : m[2] + "年" + (i + 1) + "月";
+  }
+
+  /* colours and store names can be "A / B"; translate the parts we know */
+  function tdParts(s) {
+    return s == null ? s : String(s).split(" / ").map(TD).join(" / ");
+  }
+
   function fmtUpdated(iso) {
     if (!iso) return "—";
     var d = new Date(iso);
     if (isNaN(d)) return iso;
-    var mon = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][d.getUTCMonth()];
+    var mon = MONTHS[d.getUTCMonth()];
     var hh = String(d.getUTCHours()).padStart(2, "0"), mm = String(d.getUTCMinutes()).padStart(2, "0");
+    if (JA) return d.getUTCFullYear() + "年" + (d.getUTCMonth() + 1) + "月" + d.getUTCDate() + "日 " + hh + ":" + mm + " UTC";
     return d.getUTCDate() + " " + mon + " " + d.getUTCFullYear() + " · " + hh + ":" + mm + " UTC";
   }
 
@@ -83,25 +101,25 @@
     for (var p = Math.floor(lo / 500000) * 500000; p <= Math.ceil(hi / 500000) * 500000; p += 500000) {
       if (p > 0) steps.push({ value: p, label: "¥" + (p / 1000000).toFixed(1) + "M" });
     }
-    fillSelect($("#cfMin"), steps, "Any");
-    fillSelect($("#cfMax"), steps, "Any");
+    fillSelect($("#cfMin"), steps, T("Any"));
+    fillSelect($("#cfMax"), steps, T("Any"));
 
     var years = uniq("year").map(function (y) { return +y.key; }).sort(function (a, b) { return b - a; });
-    fillSelect($("#cfYear"), years.map(function (y) { return { value: y, label: y + " or newer" }; }), "Any");
+    fillSelect($("#cfYear"), years.map(function (y) { return { value: y, label: T("{year} or newer", { year: y }) }; }), T("Any"));
 
-    fillSelect($("#cfKm"), KM_STEPS.map(function (k) { return { value: k, label: "≤ " + k.toLocaleString("en-GB") + " km" }; }), "Any");
+    fillSelect($("#cfKm"), KM_STEPS.map(function (k) { return { value: k, label: "≤ " + k.toLocaleString("en-GB") + " km" }; }), T("Any"));
 
-    fillSelect($("#cfBody"), uniq("sizeKey").map(function (b) { return { value: b.key, label: (BODY_LABEL[b.key] || b.key) + " (" + b.count + ")" }; }), "Any");
-    fillSelect($("#cfFuel"), uniq("fuel").map(function (f) { return { value: f.key, label: f.key + " (" + f.count + ")" }; }), "Any");
-    fillSelect($("#cfDrive"), uniq("drive").map(function (f) { return { value: f.key, label: f.key + " (" + f.count + ")" }; }), "Any");
-    fillSelect($("#cfTrans"), uniq("transmission").map(function (f) { return { value: f.key, label: f.key + " (" + f.count + ")" }; }), "Any");
+    fillSelect($("#cfBody"), uniq("sizeKey").map(function (b) { return { value: b.key, label: T(BODY_LABEL[b.key] || b.key) + " (" + b.count + ")" }; }), T("Any"));
+    fillSelect($("#cfFuel"), uniq("fuel").map(function (f) { return { value: f.key, label: TD(f.key) + " (" + f.count + ")" }; }), T("Any"));
+    fillSelect($("#cfDrive"), uniq("drive").map(function (f) { return { value: f.key, label: TD(f.key) + " (" + f.count + ")" }; }), T("Any"));
+    fillSelect($("#cfTrans"), uniq("transmission").map(function (f) { return { value: f.key, label: TD(f.key) + " (" + f.count + ")" }; }), T("Any"));
 
     var range = $("#catRange");
     if (range) range.textContent = yen(lo) + " – " + yen(hi);
     var total = $("#catTotal");
-    if (total) total.textContent = CARS.length + " · " + uniq("make").length + " MAKES · " + uniq("model").length + " MODELS";
+    if (total) total.textContent = T("{n} · {makes} MAKES · {models} MODELS", { n: CARS.length, makes: uniq("make").length, models: uniq("model").length });
     var upd = $("#catUpdated");
-    if (upd) { upd.textContent = fmtUpdated(GENERATED); upd.setAttribute("title", "Mirror re-synced about every 6 hours"); }
+    if (upd) { upd.textContent = fmtUpdated(GENERATED); upd.setAttribute("title", T("Mirror re-synced about every 6 hours")); }
   }
 
   function readFilters() {
@@ -134,7 +152,7 @@
     var all = [{ key: "all", count: CARS.length }].concat(uniq("make"));
     wrap.innerHTML = all.map(function (m) {
       return '<button type="button" class="chip" data-make="' + esc(m.key) + '" aria-pressed="' + (state.make === m.key) + '">' +
-        esc(m.key === "all" ? "ALL MAKES" : m.key.toUpperCase()) + " (" + m.count + ")</button>";
+        esc(m.key === "all" ? T("ALL MAKES") : m.key.toUpperCase()) + " (" + m.count + ")</button>";
     }).join("");
     $all(".chip", wrap).forEach(function (chip) {
       chip.addEventListener("click", function () {
@@ -157,10 +175,10 @@
     var models = Object.keys(m).sort();
     if (models.length < 2) { wrap.hidden = true; wrap.innerHTML = ""; return; }
     wrap.hidden = false;
-    wrap.innerHTML = '<span class="chips__k">MODEL</span>' + [{ key: "all", count: CARS.filter(function (c) { return c.make === state.make; }).length }]
+    wrap.innerHTML = '<span class="chips__k">' + T("MODEL") + '</span>' + [{ key: "all", count: CARS.filter(function (c) { return c.make === state.make; }).length }]
       .concat(models.map(function (k) { return { key: k, count: m[k] }; })).map(function (x) {
         return '<button type="button" class="chip chip--sub" data-model="' + esc(x.key) + '" aria-pressed="' + (state.model === x.key) + '">' +
-          esc(x.key === "all" ? "ALL" : x.key.toUpperCase()) + " (" + x.count + ")</button>";
+          esc(x.key === "all" ? T("ALL") : x.key.toUpperCase()) + " (" + x.count + ")</button>";
       }).join("");
     $all(".chip", wrap).forEach(function (chip) {
       chip.addEventListener("click", function () {
@@ -203,8 +221,8 @@
   }
 
   function cardHTML(c, i) {
-    var tag = isOneOwner(c) ? "ONE OWNER" :
-              c.highlights.indexOf("Registered, unused") !== -1 ? "UNUSED" : c.fuel.toUpperCase();
+    var tag = isOneOwner(c) ? T("ONE OWNER") :
+              c.highlights.indexOf("Registered, unused") !== -1 ? T("UNUSED") : TD(c.fuel).toUpperCase();
     return '<li class="ccard reveal" style="transition-delay:' + ((i % 3) * 70) + 'ms">' +
       '<a class="ccard__link" href="#/catalog/' + esc(c.id) + '">' +
         '<figure class="ccard__media"><img src="' + esc(c.images[0] || c.thumb) + '" alt="' + esc(c.make + " " + c.model + " " + c.grade) + '" loading="lazy" referrerpolicy="no-referrer">' +
@@ -212,8 +230,8 @@
         '<p class="ccard__k"><span>' + esc(c.make.toUpperCase()) + '</span><span>ID ' + esc(c.id) + '</span></p>' +
         '<h3 class="ccard__name">' + esc(c.model) + '</h3>' +
         '<p class="ccard__grade">' + esc(c.grade || "—") + '</p>' +
-        '<p class="ccard__meta">' + esc(c.year) + ' · ' + esc(km(c.km)) + ' · ' + esc(c.drive) + ' · ' + esc(c.transmission) + '</p>' +
-        '<p class="ccard__price"><span class="ccard__jpy">' + esc(yen(c.priceTotal)) + '</span><span class="ccard__gbp">' + esc(gbp(c.priceTotal)) + ' · TOTAL INCL. TAX</span></p>' +
+        '<p class="ccard__meta">' + esc(c.year) + ' · ' + esc(km(c.km)) + ' · ' + esc(c.drive) + ' · ' + esc(TD(c.transmission)) + '</p>' +
+        '<p class="ccard__price"><span class="ccard__jpy">' + esc(yen(c.priceTotal)) + '</span><span class="ccard__gbp">' + esc(gbp(c.priceTotal)) + ' · ' + T("TOTAL INCL. TAX") + '</span></p>' +
       '</a></li>';
   }
 
@@ -226,7 +244,7 @@
     lastList = list;
     grid.innerHTML = list.map(cardHTML).join("");
     $("#catEmpty").hidden = list.length > 0;
-    $("#catCount").textContent = String(list.length).padStart(2, "0") + " / " + String(CARS.length).padStart(2, "0") + " LISTINGS";
+    $("#catCount").textContent = T("{n} / {total} LISTINGS", { n: String(list.length).padStart(2, "0"), total: String(CARS.length).padStart(2, "0") });
     var n = activeFilterCount();
     var badge = $("#catFilterCount");
     if (badge) { badge.textContent = String(n); badge.hidden = n === 0; }
@@ -284,7 +302,7 @@
     if (v == null) return '<span class="cdet__na">—</span>';
     var out = "";
     for (var i = 1; i <= 5; i++) out += '<i class="' + (i <= Math.round(v) ? "is-on" : "") + '"></i>';
-    return '<span class="cdet__stars" aria-label="' + v + ' out of 5">' + out + '</span><b>' + v.toFixed(1) + '</b>';
+    return '<span class="cdet__stars" aria-label="' + esc(T("{n} out of 5", { n: v })) + '">' + out + '</span><b>' + v.toFixed(1) + '</b>';
   }
 
   /* a flag the source states as yes / no; anything it does not state stays
@@ -292,7 +310,7 @@
   function stated(state, flag, yes, no) {
     if (state === "yes" || (state == null && flag)) return yes;
     if (state === "no") return no;
-    return "Not stated";
+    return T("Not stated");
   }
 
   function equipmentHTML(c) {
@@ -301,10 +319,10 @@
       var items = c.equipment[cat];
       on += items.length;
       if (!items.length) return "";
-      return '<div class="cdet__eqcat"><p class="cdet__eqk">' + esc(cat.toUpperCase()) + '</p><ul class="pstep__details">' +
-        items.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>";
+      return '<div class="cdet__eqcat"><p class="cdet__eqk">' + esc(TD(cat).toUpperCase()) + '</p><ul class="pstep__details">' +
+        items.map(function (x) { return "<li>" + esc(TD(x)) + "</li>"; }).join("") + "</ul></div>";
     }).join("");
-    return blocks || '<p class="cdet__na">No equipment flags published for this listing.</p>';
+    return blocks || '<p class="cdet__na">' + T("No equipment flags published for this listing.") + '</p>';
   }
 
   function showDetail(id) {
@@ -312,7 +330,7 @@
     if (!root) return;
     var c = findCar(id);
     if (!c) {
-      root.innerHTML = '<p class="calc-msg calc-msg--error">Listing ' + esc(id) + ' is not in this catalogue. <a href="#/catalog">Back to the catalogue →</a></p>';
+      root.innerHTML = '<p class="calc-msg calc-msg--error">' + esc(T("Listing {id} is not in this catalogue.", { id: id })) + ' <a href="#/catalog">' + T("Back to the catalogue →") + '</a></p>';
       return;
     }
     var seq = lastList.length && lastList.indexOf(c) !== -1 ? lastList : CARS;
@@ -322,72 +340,73 @@
     var imgs = c.images.length ? c.images : [c.thumb];
 
     root.innerHTML =
-      '<p class="proc-back"><a href="#/catalog" data-scramble>← BACK TO THE CATALOGUE</a></p>' +
+      '<p class="proc-back"><a href="#/catalog" data-scramble>' + T("← BACK TO THE CATALOGUE") + '</a></p>' +
       '<header class="cdet__head">' +
         '<p class="page-eyebrow"><span><span class="duo" aria-hidden="true"></span>' + esc(c.make.toUpperCase()) + ' · ID ' + esc(c.id) + '</span><span>' + esc(c.storeBrand.toUpperCase()) + (c.storePref ? ' · ' + esc(c.storePref.toUpperCase()) : '') + '</span></p>' +
         '<h1 class="cdet__title">' + esc(c.model) + '</h1>' +
-        '<p class="cdet__grade">' + esc(c.grade || "") + (c.grade ? ' · ' : '') + esc(c.year) + ' · ' + esc(c.color) + '</p>' +
-        (c.highlights.length ? '<ul class="cdet__hl">' + c.highlights.map(function (h) { return "<li>" + esc(h) + "</li>"; }).join("") + "</ul>" : "") +
+        '<p class="cdet__grade">' + esc(c.grade || "") + (c.grade ? ' · ' : '') + esc(c.year) + ' · ' + esc(tdParts(c.color)) + '</p>' +
+        (c.highlights.length ? '<ul class="cdet__hl">' + c.highlights.map(function (h) { return "<li>" + esc(TD(h)) + "</li>"; }).join("") + "</ul>" : "") +
       '</header>' +
 
       '<div class="cdet__grid">' +
-        '<section class="cdet__gallery" aria-label="Photos">' +
-          '<figure class="cdet__main"><img id="catMainImg" src="' + esc(imgs[0]) + '" alt="' + esc(c.make + " " + c.model) + ' — photo 1" referrerpolicy="no-referrer">' +
+        '<section class="cdet__gallery" aria-label="' + esc(T("Photos")) + '">' +
+          '<figure class="cdet__main"><img id="catMainImg" src="' + esc(imgs[0]) + '" alt="' + esc(T("{name} — photo {n}", { name: c.make + " " + c.model, n: 1 })) + '" referrerpolicy="no-referrer">' +
             '<figcaption class="photo__cap"><span class="duo" aria-hidden="true"></span><span id="catImgCount">1 / ' + imgs.length + '</span></figcaption></figure>' +
           (imgs.length > 1 ? '<ul class="cdet__thumbs">' + imgs.map(function (u, i) {
             return '<li><button type="button" data-i="' + i + '" aria-pressed="' + (i === 0) + '"><img src="' + esc(u) + '" alt="" loading="lazy" referrerpolicy="no-referrer"></button></li>';
           }).join("") + "</ul>" : "") +
-          '<p class="cdet__credit">Photos and listing data © the selling dealer, shown from <a href="' + esc(c.sourceUrl) + '" target="_blank" rel="noopener">221616.com</a> for demonstration.</p>' +
+          '<p class="cdet__credit">' + T("Photos and listing data © the selling dealer, shown from {link} for demonstration.", {
+            link: '<a href="' + esc(c.sourceUrl) + '" target="_blank" rel="noopener">221616.com</a>' }) + '</p>' +
         '</section>' +
 
         '<aside class="cdet__side">' +
           '<div class="cdet__price">' +
-            '<p class="calc-total__name">' + ico("tag") + '<span>Total price — <em>incl. tax &amp; fees</em></span></p>' +
+            '<p class="calc-total__name">' + ico("tag") + '<span>' + T("Total price — <em>incl. tax &amp; fees</em>") + '</span></p>' +
             '<p class="cdet__jpy">' + esc(yen(c.priceTotal)) + '</p>' +
-            '<p class="cdet__gbp">' + esc(gbp(c.priceTotal)) + ' at £1 = ¥' + ((D && D.GBP_TO_JPY) || 209) + '</p>' +
+            '<p class="cdet__gbp">' + esc(T("{gbp} at £1 = ¥{rate}", { gbp: gbp(c.priceTotal), rate: (D && D.GBP_TO_JPY) || 209 })) + '</p>' +
             '<dl class="cdet__pricerows">' +
-              '<div><dt>Vehicle price</dt><dd>' + esc(yen(c.priceVehicle)) + '</dd></div>' +
-              '<div><dt>Japanese registration &amp; fees</dt><dd>' + esc(yen(c.priceFees)) + '</dd></div>' +
+              '<div><dt>' + T("Vehicle price") + '</dt><dd>' + esc(yen(c.priceVehicle)) + '</dd></div>' +
+              '<div><dt>' + T("Japanese registration &amp; fees") + '</dt><dd>' + esc(yen(c.priceFees)) + '</dd></div>' +
             '</dl>' +
           '</div>' +
           '<dl class="cdet__facts">' +
-            fact("car", "Year", c.year) + fact("size", "Mileage", km(c.km)) + fact("stamp", "Inspection valid to", c.inspection) +
-            fact("list", "Seats", c.seats) + fact("truck", "Drive", c.drive) + fact("fee", "Transmission", c.transmission) +
-            fact("ship", "Fuel", c.fuel) + fact("sum", "Engine", c.displacement) +
+            fact("car", T("Year"), c.year) + fact("size", T("Mileage"), km(c.km)) + fact("stamp", T("Inspection valid to"), monthYear(c.inspection)) +
+            fact("list", T("Seats"), c.seats) + fact("truck", T("Drive"), c.drive) + fact("fee", T("Transmission"), TD(c.transmission)) +
+            fact("ship", T("Fuel"), TD(c.fuel)) + fact("sum", T("Engine"), c.displacement) +
           '</dl>' +
           '<div class="cdet__actions">' +
-            '<a class="btn btn--solid" href="#/calculator?jpy=' + c.priceVehicle + '&size=' + esc(c.sizeKey) + '">Estimate UK landed cost →</a>' +
-            '<a class="btn" href="#/request?v=' + esc(c.id) + '">Request this vehicle</a>' +
+            '<a class="btn btn--solid" href="#/calculator?jpy=' + c.priceVehicle + '&size=' + esc(c.sizeKey) + '">' + T("Estimate UK landed cost →") + '</a>' +
+            '<a class="btn" href="#/request?v=' + esc(c.id) + '">' + T("Request this vehicle") + '</a>' +
           '</div>' +
         '</aside>' +
       '</div>' +
 
       '<section class="cdet__block" aria-labelledby="cdCond">' +
-        '<h2 class="cdet__h" id="cdCond">' + ico("approve") + '<span>Condition — as stated by the selling dealer</span></h2>' +
+        '<h2 class="cdet__h" id="cdCond">' + ico("approve") + '<span>' + T("Condition — as stated by the selling dealer") + '</span></h2>' +
         '<dl class="cdet__cond">' +
-          '<div><dt>Repair history (修復歴)</dt><dd>' + esc(c.repair || "Not stated") + '</dd></div>' +
-          '<div><dt>Exterior</dt><dd>' + stars(c.extRating) + '</dd></div>' +
-          '<div><dt>Interior</dt><dd>' + stars(c.intRating) + '</dd></div>' +
-          '<div><dt>Service records</dt><dd>' + stated(c.recordsState, c.records, "Available", "Listed as none") + '</dd></div>' +
-          '<div><dt>Rental history</dt><dd>' + stated(c.rentalState, c.rental, "Yes", "Listed as none") + '</dd></div>' +
+          '<div><dt>' + T("Repair history (修復歴)") + '</dt><dd>' + esc(c.repair ? TD(c.repair) : T("Not stated")) + '</dd></div>' +
+          '<div><dt>' + T("Exterior") + '</dt><dd>' + stars(c.extRating) + '</dd></div>' +
+          '<div><dt>' + T("Interior") + '</dt><dd>' + stars(c.intRating) + '</dd></div>' +
+          '<div><dt>' + T("Service records") + '</dt><dd>' + stated(c.recordsState, c.records, T("Available"), T("Listed as none")) + '</dd></div>' +
+          '<div><dt>' + T("Rental history") + '</dt><dd>' + stated(c.rentalState, c.rental, T("Yes"), T("Listed as none")) + '</dd></div>' +
         '</dl>' +
       '</section>' +
 
       '<section class="cdet__block" aria-labelledby="cdEq">' +
-        '<h2 class="cdet__h" id="cdEq">' + ico("check") + '<span>Equipment</span></h2>' +
+        '<h2 class="cdet__h" id="cdEq">' + ico("check") + '<span>' + T("Equipment") + '</span></h2>' +
         equipmentHTML(c) +
       '</section>' +
 
       '<section class="cdet__block" aria-labelledby="cdSpec">' +
-        '<h2 class="cdet__h" id="cdSpec">' + ico("doc") + '<span>Specification</span></h2>' +
+        '<h2 class="cdet__h" id="cdSpec">' + ico("doc") + '<span>' + T("Specification") + '</span></h2>' +
         '<dl class="cdet__spec">' +
-          spec("Model code", c.modelCode) + spec("Dimensions (L × W × H)", c.dims) + spec("Kerb weight", c.weight) +
-          spec("Turning radius", c.turning) + spec("Steering", c.handle) + spec("Colour", c.color) +
-          spec("Displayed at", c.storeBrand + (c.storePref ? " — " + c.storePref : "")) + spec("Listing ID", c.id) +
+          spec(T("Model code"), c.modelCode) + spec(T("Dimensions (L × W × H)"), c.dims) + spec(T("Kerb weight"), c.weight) +
+          spec(T("Turning radius"), c.turning) + spec(T("Steering"), TD(c.handle)) + spec(T("Colour"), tdParts(c.color)) +
+          spec(T("Displayed at"), c.storeBrand + (c.storePref ? " — " + c.storePref : "")) + spec(T("Listing ID"), c.id) +
         '</dl>' +
       '</section>' +
 
-      '<nav class="cdet__nav" aria-label="Other listings">' +
+      '<nav class="cdet__nav" aria-label="' + esc(T("Other listings")) + '">' +
         '<a href="#/catalog/' + esc(prev.id) + '">← ' + esc(prev.make + " " + prev.model) + '</a>' +
         '<a href="#/catalog/' + esc(next.id) + '">' + esc(next.make + " " + next.model) + ' →</a>' +
       '</nav>';
@@ -399,13 +418,13 @@
       b.addEventListener("click", function () {
         var i = +b.getAttribute("data-i");
         main.src = imgs[i];
-        main.alt = c.make + " " + c.model + " — photo " + (i + 1);
+        main.alt = T("{name} — photo {n}", { name: c.make + " " + c.model, n: i + 1 });
         count.textContent = (i + 1) + " / " + imgs.length;
         $all(".cdet__thumbs button", root).forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
       });
     });
     main.addEventListener("error", function () { main.classList.add("is-missing"); });
-    document.title = c.make + " " + c.model + " — Catalogue — Samurai Auto Export";
+    document.title = T("{name} — Catalogue — Samurai Auto Export", { name: c.make + " " + c.model });
     afterRender(root);
   }
 

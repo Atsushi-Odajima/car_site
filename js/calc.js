@@ -14,6 +14,8 @@
 (function () {
   "use strict";
 
+  var T = window.SAE_T;   /* UI strings (js/i18n.js) */
+
   var CFG = window.JCC_CALC_CONFIG;
 
   function findBy(list, key) {
@@ -86,31 +88,31 @@
     return '<svg class="ico" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
   }
 
-  var MSG_START = "Enter the vehicle details, then press Start Price Estimate.";
+  var MSG_START = T("Enter the vehicle details, then press Start Price Estimate.");
 
   /* which line-art body drives across the overlay for each size band */
   var DRIVE_BODY = { small: "hatch", sedan: "sedan", sports: "sports", minivan: "minivan", suv: "suv" };
-  var MSG_STALE = "Inputs changed — press Start Price Estimate to refresh the figures.";
+  var MSG_STALE = T("Inputs changed — press Start Price Estimate to refresh the figures.");
 
   /* result rows, in display order; `key` is the field of compute()'s result */
   function rowDefs(cfg) {
     return [
-      { key: "P", icon: "car", name: "Vehicle purchase price",
-        desc: "The advertised vehicle price you entered, before Japanese domestic registration charges." },
-      { key: "F", icon: "fee", name: "Our sourcing & export fee",
-        desc: fmtPct(cfg.sourcingFee.rate) + " of the vehicle purchase price, with a minimum fee of £" +
-              cfg.sourcingFee.minimumGBP.toLocaleString("en-GB") + " per vehicle." },
-      { key: "J", icon: "truck", name: "Japan pre-shipment costs",
-        desc: "Estimated domestic transport, export deregistration and documentation, port/yard charges and Japanese export customs clearance." },
-      { key: "H", icon: "ship", name: "Ocean freight & insurance",
-        desc: "Budget for the selected vehicle size. Marine insurance (£" + cfg.insuranceIncludedGBP +
-              ") is already included — do not add it separately. Actual cost varies with dimensions, route and sailing." },
-      { key: "C", icon: "sum", name: "Japan-side subtotal including sea freight", subtotal: true,
-        desc: "Vehicle price, our fee, pre-shipment costs and freight." },
-      { key: "D", icon: "stamp", name: "Estimated import duty",
-        desc: "Applied to the Japan-side subtotal at the selected rate. A simplified estimate, not a customs valuation." },
-      { key: "U", icon: "dealer", name: "UK local costs",
-        desc: "Estimated UK port charges, customs clearance service and inland delivery to your dealership. Excludes import duty and VAT. Not a fee we receive — paid by you directly to UK providers." }
+      { key: "P", icon: "car", name: T("Vehicle purchase price"),
+        desc: T("The advertised vehicle price you entered, before Japanese domestic registration charges.") },
+      { key: "F", icon: "fee", name: T("Our sourcing & export fee"),
+        desc: T("{rate} of the vehicle purchase price, with a minimum fee of £{min} per vehicle.", {
+          rate: fmtPct(cfg.sourcingFee.rate), min: cfg.sourcingFee.minimumGBP.toLocaleString("en-GB") }) },
+      { key: "J", icon: "truck", name: T("Japan pre-shipment costs"),
+        desc: T("Estimated domestic transport, export deregistration and documentation, port/yard charges and Japanese export customs clearance.") },
+      { key: "H", icon: "ship", name: T("Ocean freight & insurance"),
+        desc: T("Budget for the selected vehicle size. Marine insurance (£{ins}) is already included — do not add it separately. Actual cost varies with dimensions, route and sailing.", {
+          ins: cfg.insuranceIncludedGBP }) },
+      { key: "C", icon: "sum", name: T("Japan-side subtotal including sea freight"), subtotal: true,
+        desc: T("Vehicle price, our fee, pre-shipment costs and freight.") },
+      { key: "D", icon: "stamp", name: T("Estimated import duty"),
+        desc: T("Applied to the Japan-side subtotal at the selected rate. A simplified estimate, not a customs valuation.") },
+      { key: "U", icon: "dealer", name: T("UK local costs"),
+        desc: T("Estimated UK port charges, customs clearance service and inland delivery to your dealership. Excludes import duty and VAT. Not a fee we receive — paid by you directly to UK providers.") }
     ];
   }
 
@@ -148,13 +150,13 @@
   /* why the estimate cannot run, in the user's words + the field to fix */
   function problem(input, form) {
     if (!isFinite(input.rate) || input.rate <= 0) {
-      return { text: "Enter an exchange rate above zero (JPY per £1).", field: form.elements.calc_rate };
+      return { text: T("Enter an exchange rate above zero (JPY per £1)."), field: form.elements.calc_rate };
     }
     if (!isFinite(input.amount)) {
-      return { text: "Enter the vehicle purchase price to run the estimate.", field: form.elements.calc_amount };
+      return { text: T("Enter the vehicle purchase price to run the estimate."), field: form.elements.calc_amount };
     }
     if (input.amount <= 0) {
-      return { text: "The vehicle price must be above zero.", field: form.elements.calc_amount };
+      return { text: T("The vehicle price must be above zero."), field: form.elements.calc_amount };
     }
     return null;
   }
@@ -318,7 +320,7 @@
     $all("[data-calc-ccy]", form).forEach(function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-calc-ccy") === next ? "true" : "false");
     });
-    field.setAttribute("placeholder", next === "GBP" ? "e.g. 2866.03" : "e.g. 599000");
+    field.setAttribute("placeholder", next === "GBP" ? T("e.g. 2866.03") : T("e.g. 599000"));
     $("#calcAmountUnit").textContent = next === "GBP" ? "£" : "¥";
     if (cur !== next) markStale(form);
   }
@@ -328,23 +330,23 @@
     var r = lastResult;
     var line = function (name, v) { return name + ": " + fmtGBP(v / r.R) + "  (" + fmtJPY(v) + ")"; };
     return [
-      "Samurai Auto Export — import cost estimate (budget figures, not a quotation)",
-      "Exchange rate used: £1 = ¥" + r.R + " (editable estimate, not a live rate)",
-      "Vehicle size: " + r.size.label + " · Import duty: " + fmtPct(r.duty.rate),
+      T("Samurai Auto Export — import cost estimate (budget figures, not a quotation)"),
+      T("Exchange rate used: £1 = ¥{rate} (editable estimate, not a live rate)", { rate: r.R }),
+      T("Vehicle size: {size} · Import duty: {duty}", { size: T(r.size.label), duty: fmtPct(r.duty.rate) }),
       "",
-      line("Vehicle purchase price", r.P),
-      line("Our sourcing & export fee", r.F),
-      line("Japan pre-shipment costs", r.J),
-      line("Ocean freight & insurance", r.H),
-      line("Japan-side subtotal including sea freight", r.C),
-      line("Estimated import duty", r.D),
-      line("UK local costs", r.U),
-      line("ESTIMATED TOTAL TO YOUR DEALERSHIP — excluding import VAT", r.L),
+      line(T("Vehicle purchase price"), r.P),
+      line(T("Our sourcing & export fee"), r.F),
+      line(T("Japan pre-shipment costs"), r.J),
+      line(T("Ocean freight & insurance"), r.H),
+      line(T("Japan-side subtotal including sea freight"), r.C),
+      line(T("Estimated import duty"), r.D),
+      line(T("UK local costs"), r.U),
+      line(T("ESTIMATED TOTAL TO YOUR DEALERSHIP — excluding import VAT"), r.L),
       "",
-      line("Estimated import VAT (" + fmtPct(CFG.vatRate) + ")", r.V),
-      line("Estimated cash outlay if import VAT is paid upfront", r.T),
+      line(T("Estimated import VAT ({rate})", { rate: fmtPct(CFG.vatRate) }), r.V),
+      line(T("Estimated cash outlay if import VAT is paid upfront"), r.T),
       "",
-      "Final purchase prices, freight, insurance, local charges and taxes must be confirmed before purchase."
+      T("Final purchase prices, freight, insurance, local charges and taxes must be confirmed before purchase.")
     ].join("\n");
   }
 
@@ -362,9 +364,9 @@
     if (!form || !CFG) return;
 
     fillSelect(form.elements.calc_size, CFG.vehicleSizes, CFG.defaults.size, function (s) {
-      return s.label + " · £" + s.gbp.toLocaleString("en-GB");
+      return T(s.label) + " · £" + s.gbp.toLocaleString("en-GB");
     });
-    fillSelect(form.elements.calc_duty, CFG.dutyOptions, CFG.defaults.duty, function (d) { return d.label; });
+    fillSelect(form.elements.calc_duty, CFG.dutyOptions, CFG.defaults.duty, function (d) { return T(d.label); });
 
     var rateField = form.elements.calc_rate;
     rateField.value = String(CFG.exchangeRate["default"]);
@@ -403,13 +405,13 @@
 
     $("#calcCopy").addEventListener("click", function () {
       var text = summaryText();
-      if (!text) { toast("PRESS START PRICE ESTIMATE FIRST"); return; }
+      if (!text) { toast(T("PRESS START PRICE ESTIMATE FIRST")); return; }
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(
-          function () { toast("ESTIMATE COPIED TO CLIPBOARD"); },
-          function () { toast("COPY FAILED — PLEASE SELECT THE FIGURES MANUALLY"); });
+          function () { toast(T("ESTIMATE COPIED TO CLIPBOARD")); },
+          function () { toast(T("COPY FAILED — PLEASE SELECT THE FIGURES MANUALLY")); });
       } else {
-        toast("COPY NOT AVAILABLE IN THIS BROWSER");
+        toast(T("COPY NOT AVAILABLE IN THIS BROWSER"));
       }
     });
 
@@ -429,7 +431,7 @@
     if (o.size && findBy(CFG.vehicleSizes, o.size)) form.elements.calc_size.value = o.size;
     clearFigures();
     setState("empty");
-    showMessage("Vehicle price filled in from the catalogue — check the size, then press Start Price Estimate.", "stale");
+    showMessage(T("Vehicle price filled in from the catalogue — check the size, then press Start Price Estimate."), "stale");
   }
 
   window.JccCalc = {
